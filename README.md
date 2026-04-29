@@ -2,6 +2,47 @@
 
 VC startup evaluation tool: PDF in → multi-agent analysis + ML prediction → investment recommendation.
 
+## Project Structure
+
+```
+venture-scope/
+├── pdfs/                              # your test pitch decks
+├── dataset/
+│   ├── startup_success_dataset.csv    # combined Crunchbase dataset by running build_dataset.py
+│   └── crunchbase_raw/                # raw Crunchbase CSVs
+│       ├── objects.csv
+│       ├── funding_rounds.csv
+│       └── investments.csv
+├── models/
+│   └── success_model.pkl              # produced by train_model.py
+├── scripts/
+│   ├── build_dataset.py               # one-time: builds 15-feature CSV
+│   └── train_model.py                 # one-time: trains LightGBM
+├── src/
+│   ├── app.py                         # Streamlit UI
+│   ├── pipeline.py                    # Orchestrates the pipeline
+│   ├── main.py                        # Stage 1: Calls Gemini API to extract PDF facts
+│   ├── agents.py                      # Stage 2: Bull, Bear, Summarizer Agents
+│   ├── benchmark.py                   # Peer comparisons against startup
+│   ├── vitality.py                    # Computes the vitality score using ML + facts + agents.
+│   ├── config.py                      # Sets up Gemini client
+│   ├── ml_model.py                    # Loads the model and runs it
+│   
+├── requirements.txt
+├── .gitignore                         # Specifies what not to upload to GitHub
+└── .env                               # GEMINI_API_KEY=...
+```
+
+
+## Key Files
+
+- **pipeline.py**: Orchestrates analysis in 6 stages from fact extraction → peer benchmark → bull/bear debate → ML prediction → vitality score → investment memo.  All other files are called from this one.
+- **agents.py**: Prompts for the three agents: Bull (optimistic), Bear (skeptical), and Summarizer (final memo) are sent to Gemini and returned.
+ 
+- **vitality.py**: Scores the startup 0–100 using a weighted formula: "40% ML + 30% peer rate + 30% agent balance" given that ML results were calculated for that input PDF. It falls back to a 50/50 peer/agent split when ML is skipped.
+
+- **ml_model.py**: Loads the trained model and runs predictions. Given a startup's features, it returns a success probability (0–100), a risk label, and the top 3 factors that most influenced the score with each flagged as a positive or negative signal relative to similar companies in the same sector.
+  
 ## Setup
 
 ### 1. Install dependencies
@@ -12,19 +53,21 @@ pip install -r requirements.txt
 Create .env in the project root:
 GEMINI_API_KEY=your_key_here
 
-Get a free key at https://aistudio.google.com/apikey.
+You will need to enable payment ($5-10) to work with the Gemini model used in our project.
+Get a key at https://aistudio.google.com/apikey.
 
-### 3. (Optional) Build dataset from Crunchbase
-Skip this step if you already have `dataset/startup_success_dataset.csv` (synthetic version).
+### 3. Build dataset from Crunchbase
+Skip this step if you already have `dataset/startup_success_dataset.csv` 
 
 Download from https://www.kaggle.com/datasets/justinas/startup-investments and place these three files in `dataset/crunchbase_raw/`:
 - `objects.csv`
 - `funding_rounds.csv`
 - `investments.csv`
 
-Then build:
-bash
-python scripts/build_dataset.py
+Then:
+macOs/Linux `python scripts/build_dataset.py`
+
+ Windows `py scripts/build_dataset.py`
 
 
 ### 4. Train the ML model
@@ -37,17 +80,16 @@ python scripts/train_model.py
 
 **CLI:**
 bash
-python src/main.py
+`python src/main.py`
+
+`py src/main.py` for Windows
 
 
-**Streamlit UI:**
-bash
-streamlit run src/app.py
+### Streamlit UI (Preferred)
 
-1. PDF parsing — Gemini reads the deck and extracts structured facts
-2. Peer benchmarking — compares the startup to similar companies in the dataset
-3. Bull and Bear agents — two LLMs argue opposite sides
-4. ML prediction — LightGBM estimates success probability
-5. Summarizer — combines everything into a final GO / NO-GO / HOLD memo
+Upload PDFs directly through the interface.
+
+`streamlit run src/app.py`
+
 
 
